@@ -1,4 +1,5 @@
 import io
+import re
 import sys
 from pathlib import Path
 
@@ -18,7 +19,7 @@ def client():
 
 
 def sample_leaf() -> Path:
-    return next((ROOT / "dataset_split" / "test" / "Tomato_healthy").glob("*.[jJ][pP][gG]"))
+    return ROOT / "tests" / "fixtures" / "tomato_healthy.jpg"
 
 
 def test_index_renders(client):
@@ -29,7 +30,7 @@ def test_index_renders(client):
 
 def test_health(client):
     body = client.get("/health").get_json()
-    assert body["status"] == "ok" and body["classes"] == 15
+    assert body["status"] == "ok" and body["classes"] == 16
 
 
 def test_missing_field(client):
@@ -69,6 +70,21 @@ def test_png_with_alpha(client):
 
 def test_example_images_exist(client):
     html = client.get("/").get_data(as_text=True)
-    import re
     for src in re.findall(r'src="(/static/[^"]+)"', html):
         assert client.get(src).status_code == 200, src
+
+
+def test_non_leaf_is_unknown(client):
+    with (ROOT / "tests" / "fixtures" / "texture_not_leaf.jpg").open("rb") as fh:
+        body = client.post("/predict", data={"image": (fh, "t.jpg")}).get_json()
+    assert body["label"] == "Unknown"
+
+
+def test_unknown_not_listed_as_supported(client):
+    html = client.get("/").get_data(as_text=True)
+    section = html.split("ชนิดโรคพืชที่สามารถตรวจสอบได้")[1]
+    assert "Unknown" not in section.split("</section>")[0]
+
+
+def test_disease_info_keys_match_classes():
+    assert set(app_module.DISEASE_INFO) <= set(app_module.CLASS_NAMES)

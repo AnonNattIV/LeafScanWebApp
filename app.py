@@ -12,6 +12,8 @@ BASE_DIR = Path(__file__).resolve().parent
 MODEL_PATH = BASE_DIR / "efficientnet_b0_plant_disease.pth"
 LABELS_PATH = BASE_DIR / "class_names.json"
 DISPLAY_LABELS_PATH = BASE_DIR / "class_names_display.json"
+DISEASE_INFO_PATH = BASE_DIR / "disease_info.json"
+UNKNOWN_LABEL = "Unknown"
 
 MAX_UPLOAD_MB = int(os.environ.get("MAX_UPLOAD_MB", "10"))
 
@@ -33,10 +35,24 @@ def load_display_class_names(expected: int) -> list[str] | None:
     return [str(item) for item in data]
 
 
+def load_disease_info() -> dict:
+    """Per-class cause/symptoms/treatment text shown under a prediction, keyed by class name."""
+    if not DISEASE_INFO_PATH.exists():
+        return {}
+    try:
+        data = json.loads(DISEASE_INFO_PATH.read_text(encoding="utf-8-sig"))
+    except json.JSONDecodeError:
+        logger.warning("Ignoring %s: invalid JSON", DISEASE_INFO_PATH.name)
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 predictor = PlantDiseaseModel(MODEL_PATH, labels_path=LABELS_PATH)
 CLASS_NAMES = predictor.get_class_names()
 DISPLAY_NAMES = load_display_class_names(len(CLASS_NAMES))
 DISPLAY_BY_LABEL = dict(zip(CLASS_NAMES, DISPLAY_NAMES or CLASS_NAMES))
+SUPPORTED_CLASSES = [DISPLAY_BY_LABEL[name] for name in CLASS_NAMES if name != UNKNOWN_LABEL]
+DISEASE_INFO = load_disease_info()
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_MB * 1024 * 1024
@@ -46,8 +62,8 @@ app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_MB * 1024 * 1024
 def index():
     return render_template(
         "index.html",
-        class_names=CLASS_NAMES,
-        class_names_display=DISPLAY_NAMES,
+        supported_classes=SUPPORTED_CLASSES,
+        disease_info=DISEASE_INFO,
         max_upload_mb=MAX_UPLOAD_MB,
     )
 

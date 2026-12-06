@@ -1,0 +1,121 @@
+{
+  "Pepper_bell__Bacterial_spot": {
+    "name": "Pepper bell Bacterial spot (โรคใบจุดแบคทีเรีย)",
+    "cause": "สาเหตุ: Xanthomonas spp.",
+    "symptoms": "อาการ: ใบมีจุดน้ำตาล แผลแห้ง ใบเหลืองร่วง",
+    "treatments": [
+      "พ่นสารคอปเปอร์ (Copper-based fungicide) เช่น คอปเปอร์ออกซีคลอไรด์ (Copper Oxychloride)",
+      "ใช้เมล็ดพันธุ์ที่ผ่านการฆ่าเชื้อ",
+      "หลีกเลี่ยงการรดน้ำแบบพ่นฝอย"
+    ]
+  },
+  "Potato__Early_blight": {
+    "name": "Potato Early blight (โรคใบจุดสีน้ำตาล / Alternaria solani)",
+    "cause": "สาเหตุ: เชื้อรา Alternaria solani",
+    "symptoms": "อาการ: ใบมีจุดสีน้ำตาลเข้ม มีวงแหวนซ้อนๆ กัน ใบแห้งร่วง",
+    "treatments": [
+      "พ่นสารป้องกันกำจัดเชื้อรา เช่น แมนโคเซบ (Mancozeb) หรือ คลอโรทาโลนิล (Chlorothalonil)",
+      "เก็บเศษซากพืชที่เป็นโรคออกจากแปลง",
+      "ปลูกพืชหมุนเวียน เพื่อลดการสะสมของเชื้อราในดิน"
+    ]
+  },
+  "Potato__Late_blight": {
+    "name": "Potato late blight (โรคใบไหม้ / Phytophthora infestans)",
+    "cause": "สาเหตุ: เชื้อรา Phytophthora infestans",
+    "symptoms": "อาการ: ใบมีรอยสีน้ำตาลไหม้ ขอบใบช้ำ และมีราด้านใต้ใบ",
+    "treatments": [
+      "พ่นสารป้องกันกำจัดเชื้อรา เช่น เมทาแลกซิล (Metalaxyl) หรือ ไซมอกซานิล (Cymoxanil)",
+      "หลีกเลี่ยงการรดน้ำตอนเย็น เพื่อลดความชื้นในแปลง",
+      "ถอนต้นที่เป็นโรคแล้วเผาทำลายนอกแปลง"
+    ]
+  },
+  "Tomato_Bacterial_spot": {
+    "name": "Tomato Bacterial leaf spot (โรคใบจุดแบคทีเรีย)",
+    "cause": "สาเหตุ: Xanthomonas campestris",
+    "symptoms": "อาการ: จุดสีน้ำตาลเข้มบนใบ มีรอยนูน และใบเหลืองร่วง",
+    "treatments": [
+      "พ่นคอปเปอร์ไฮดรอกไซด์ (Copper hydroxide) หรือ คอปเปอร์ออกซีคลอไรด์ (Copper oxychloride)",
+      "หลีกเลี่ยงการรดน้ำแบบพ่นฝอย"
+    ]
+  },
+  "Tomato_Early_blight": {
+    "name": "Tomato Early blight (โรคใบจุดสีน้ำตาล)",
+    "cause": "สาเหตุ: Alternaria solani",
+    "symptoms": "อาการ: จุดกลมสีน้ำตาลเข้ม มีวงแหวน ใบเหลืองร่วง",
+    "treatments": [
+      "พ่นสารป้องกันเชื้อรา เช่น แมนโคเซบ หรือ คลอโรทาโลนิล",
+      "ลดการให้น้ำมากเกินไป",
+      "ใช้เมล็ดพันธุ์ที่ปลอดเชื้อ"
+    ]
+  },
+  "Tomato_Late_blight": {
+    "name": "Tomato late blight (โรคใบไหม้รุนแรง)",
+    "cause": "สาเหตุ: Phytophthora infestans",
+    "symptoms": "อาการ: ใบและผลมีจุดไหม้ดำ ช้ำ และมีราใต้ใบ",
+    "treatments": [
+      "พ่นสารเมทาแลกซิล (Metalaxyl), ไซมอกซานิล (Cymoxanil) หรือ โพรพิเนบ (Propineb)",
+      "ถอนต้นที่เป็นโรคออกจากแปลง",
+      "ปลูกพืชหมุนเวียน"
+    ]
+  },
+  "Tomato_Leaf_Mold": {
+    "name": "Tomato leaf mold (โรครากำมะหยี่)",
+    "cause": "สาเหตุ: Cladosporium fulvum",
+    "symptoms": "อาการ: ใต้ใบมีผงสปอร์สีน้ำตาลเทา ใบเหลืองแห้ง",
+    "treatments": [
+      "พ่นสารป้องกันกำจัดเชื้อรา เช่น คลอโรทาโลนิล (Chlorothalonil) หรือ อะซอกซีสโตรบิน (Azoxystrobin)",
+      "เปิดระบายอากาศในโรงเรือน ลดความชื้น",
+      "ถอนใบที่เป็นโรค"
+    ]
+  },
+  "Tomato_Septoria_leaf_spot": {
+    "name": "Tomato Septoria leaf spot (โรคใบจุดขาว)",
+    "cause": "สาเหตุ: เชื้อรา Septoria lycopersici",
+    "symptoms": "อาการ: ใบมีจุดกลมขาวขอบน้ำตาล ใบร่วง",
+    "treatments": [
+      "พ่นสารแมนโคเซบ (Mancozeb) หรือ คลอโรทาโลนิล (Chlorothalonil)",
+      "เก็บใบที่เป็นโรคออกจากแปลง",
+      "ปรับให้แปลงปลูกโปร่งและแห้งเร็ว"
+    ]
+  },
+  "Tomato_Spider_mites_Two_spotted_spider_mite": {
+    "name": "Tomato - Spider Mites - Two-Spotted Spider Mite (ไรแดงสองจุด)",
+    "cause": "สาเหตุ: ไรแดง Tetranychus urticae",
+    "symptoms": "อาการ: ใบเหลืองเป็นจุดเล็ก ๆ มีใยแมงมุมใต้ใบ",
+    "treatments": [
+      "พ่นสารกำจัดไร เช่น อะบาเม็กติน (Abamectin) หรือ เฟนไพรอกซีเมต (Fenpyroximate)",
+      "รดน้ำเพิ่มความชื้น เพราะไรชอบอากาศแห้ง",
+      "ใช้แมลงตัวห้ำ เช่น Phytoseiulus persimilis ควบคุมตามธรรมชาติ"
+    ]
+  },
+  "Tomato__Target_Spot": {
+    "name": "Tomato target spot (โรคใบจุดเป้ากระสุน)",
+    "cause": "สาเหตุ: Corynespora cassiicola",
+    "symptoms": "อาการ: ใบมีจุดกลมสีน้ำตาลมีขอบเหลือง เหมือนเป้ากระสุน",
+    "treatments": [
+      "พ่นสารป้องกันเชื้อรา เช่น แมนโคเซบ (Mancozeb) หรือ คลอโรทาโลนิล (Chlorothalonil)",
+      "เก็บใบที่เป็นโรคออกจากแปลง",
+      "เว้นระยะปลูกให้โปร่ง"
+    ]
+  },
+  "Tomato__Tomato_YellowLeaf__Curl_Virus": {
+    "name": "Tomato Yellow Leaf Curl Virus (TYLCV)",
+    "cause": "สาเหตุ: ไวรัส Tomato Yellow Leaf Curl Virus (แมลงหวี่ขาวเป็นพาหะ)",
+    "symptoms": "อาการ: ใบม้วน ขอบใบเหลือง ลำต้นแคระ ผลน้อย",
+    "treatments": [
+      "กำจัดแมลงหวี่ขาวด้วยสารพ่นอิมิดาโคลพริด (Imidacloprid)",
+      "ถอนต้นที่ติดโรคออก",
+      "ใช้มุ้งตาข่ายกันแมลง"
+    ]
+  },
+  "Tomato__Tomato_mosaic_virus": {
+    "name": "Tomato mosaic virus (ToMV)",
+    "cause": "สาเหตุ: ไวรัส Tomato Mosaic Virus",
+    "symptoms": "อาการ: ใบหงิก ขอบใบเหลือง ลายด่างสีเขียวเข้ม-อ่อน",
+    "treatments": [
+      "ถอนต้นที่เป็นโรคออกจากแปลง",
+      "ทำลายพืชอาศัยของไวรัส เช่น วัชพืชในวงศ์มะเขือ",
+      "ล้างมือและเครื่องมือด้วยน้ำยาฆ่าเชื้อก่อนจับต้นใหม่"
+    ]
+  }
+}
