@@ -34,16 +34,19 @@ class RandomShadow:
         return add_random_shadow(img) if random.random() < self.p else img
 
 
-TRAIN_TF = transforms.Compose([
-    RandomShadow(0.5),
-    transforms.RandomResizedCrop(224, scale=(0.6, 1.0)),
-    transforms.RandomHorizontalFlip(),
-    transforms.RandomVerticalFlip(),
-    transforms.RandomRotation(30),
-    transforms.ColorJitter(brightness=0.35, contrast=0.3, saturation=0.25, hue=0.02),
-    transforms.ToTensor(),
-    transforms.Normalize(MEAN, STD),
-])
+def train_transform(scale_min: float) -> transforms.Compose:
+    return transforms.Compose([
+        RandomShadow(0.5),
+        transforms.RandomResizedCrop(224, scale=(scale_min, 1.0)),
+        transforms.RandomHorizontalFlip(),
+        transforms.RandomVerticalFlip(),
+        transforms.RandomRotation(30),
+        transforms.ColorJitter(brightness=0.35, contrast=0.3, saturation=0.25, hue=0.02),
+        transforms.ToTensor(),
+        transforms.Normalize(MEAN, STD),
+    ])
+
+
 EVAL_TF = transforms.Compose([
     transforms.Resize(256),
     transforms.CenterCrop(224),
@@ -96,7 +99,11 @@ def main() -> None:
     ap.add_argument("--labels", type=Path, default=Path("class_names.json"))
     ap.add_argument("--init", type=Path, default=Path("efficientnet_b0_plant_disease.pth"))
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--epochs", type=int, default=8)
+    ap.add_argument("--epochs", type=int, default=20)
+    ap.add_argument("--scale-min", type=float, default=0.7, help="smallest random crop, as a fraction of the image")
+    ap.add_argument("--smoothing", type=float, default=0.05, help="label smoothing")
+    ap.add_argument("--ema", type=float, default=0.999, help="weight-averaging decay; 0 disables it")
+    ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--batch", type=int, default=64)
     ap.add_argument("--seed", type=int, default=0)
@@ -109,9 +116,9 @@ def main() -> None:
     labels = [l for l in labels if l != UNKNOWN]
     num_known = len(labels)
 
-    train_ds = split_dataset(args.known, args.unknown, "train", TRAIN_TF, num_known)
+    train_ds = split_dataset(args.known, args.unknown, "train", train_transform(args.scale_min), num_known)
     val_ds = split_dataset(args.known, args.unknown, "val", EVAL_TF, num_known)
-    kw = dict(num_workers=8, pin_memory=True, persistent_workers=True)
+    kw = dict(num_workers=args.workers, pin_memory=True, persistent_workers=True)
     train_dl = DataLoader(train_ds, batch_size=args.batch, shuffle=True, drop_last=True, **kw)
     val_dl = DataLoader(val_ds, batch_size=128, **kw)
 
@@ -119,7 +126,12 @@ def main() -> None:
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=args.lr, total_steps=args.epochs * len(train_dl),
                                                 pct_start=0.15)
-    loss_fn = nn.CrossEntropyLoss(label_smoothing=0.05)
+    loss_fn = nn.CrossEntropyLoss(label_smoothing=args.smoothing)
+    # Exponential moving average of the weights: the averaged model is what gets evaluated and saved.
+    ema = None
+    if args.ema > 0:
+        ema = torch.optim.swa_utils.AveragedModel(
+            model, multi_avg_fn=torch.optim.swa_utils.get_ema_multi_avg_fn(args.ema), use_buffers=True)
 
     best = -1.0
     for epoch in range(1, args.epochs + 1):
@@ -133,13 +145,16 @@ def main() -> None:
             loss.backward()
             opt.step()
             sched.step()
+            if ema is not None:
+                ema.update_parameters(model)
             running += loss.item() * len(y)
             n += len(y)
-        acc = evaluate(model, val_dl, device, num_known)
+        eval_model = ema.module if ema is not None else model
+        acc = evaluate(eval_model, val_dl, device, num_known)
         print(f"epoch {epoch}/{args.epochs}  train_loss {running / n:.4f}  val_acc {acc:.4%}", flush=True)
-        if acc > best:
+        if acc >= best:  # on ties keep the later (better averaged) epoch
             best = acc
-            torch.save(model.state_dict(), args.out)
+            torch.save(eval_model.state_dict(), args.out)
     print(f"best val_acc {best:.4%} -> {args.out}")
     print("class order:", json.dumps(labels + [UNKNOWN]))
 

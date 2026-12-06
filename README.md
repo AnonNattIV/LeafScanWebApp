@@ -84,13 +84,13 @@ Flask prints a URL such as `http://127.0.0.1:5000`. Set `FLASK_DEBUG=1` to enabl
 ```bash
 curl -F "image=@path/to/leaf.jpg" http://127.0.0.1:5000/predict
 ```
-The server responds with JSON: `label`, `display_label` (friendly name), `confidence`, and `probabilities` sorted from most to least likely. Invalid images return `400`, oversized uploads `413`. Replace `path/to/leaf.jpg` with an actual image of a leaf.
+The server responds with JSON: `label`, `display_label` (friendly name), `confidence`, and `probabilities` sorted from most to least likely. Invalid images return `400`, oversized uploads `413`. A photo that is not a tomato, potato or pepper leaf returns the label `Unknown`. Replace `path/to/leaf.jpg` with an actual image of a leaf.
 
 ### Production server
 ```bash
 gunicorn -w 2 -b 0.0.0.0:8000 app:app
 ```
-Each worker loads its own copy of the model (~20 MB RAM on CPU). `GET /health` returns a JSON status for uptime checks.
+Each worker loads its own copy of the model. On a shared CPU set `OMP_NUM_THREADS` (for example 2) so workers do not fight over cores. `GET /health` returns a JSON status for uptime checks.
 
 ### Run the tests
 ```bash

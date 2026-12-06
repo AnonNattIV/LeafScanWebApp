@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>ระบบตรวจสอบโรคพืชจากใบ (Plant Disease Detector)</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%BF%3C/text%3E%3C/svg%3E">
     <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
 </head>
 <body>
@@ -127,6 +128,7 @@
 
     const diseaseDetailsData = {{ disease_info|tojson }};
     const UNKNOWN_LABEL = 'Unknown';
+    let requestSeq = 0; // bumped whenever the selected file changes, so late answers are ignored
 
     function formatLabel(label) {
         if (!label) return "";
@@ -135,6 +137,9 @@
 
     imageInput.addEventListener('change', () => {
         const file = imageInput.files[0];
+        requestSeq++;
+        setStatus('', false, true);
+        predictionSection.hidden = true;
         if (!file) {
             previewSection.hidden = true;
             return;
@@ -142,7 +147,6 @@
         if (previewImage.src.startsWith('blob:')) URL.revokeObjectURL(previewImage.src);
         previewImage.src = URL.createObjectURL(file);
         previewSection.hidden = false;
-        predictionSection.hidden = true;
     });
 
     form.addEventListener('submit', async event => {
@@ -163,6 +167,7 @@
         setStatus('กำลังประมวลผล...', false);
         predictionSection.hidden = true;
         submitButton.disabled = true;
+        const seq = ++requestSeq;
 
         try {
             const response = await fetch('/predict', {
@@ -171,15 +176,21 @@
             });
 
             if (!response.ok) {
-                const payload = await response.json().catch(() => ({ error: response.statusText }));
-                throw new Error(payload.error || 'การทำนายล้มเหลว');
+                const messages = {
+                    400: 'ไม่สามารถอ่านไฟล์นี้เป็นรูปภาพได้ กรุณาเลือกไฟล์ JPG หรือ PNG',
+                    413: 'ไฟล์ใหญ่เกินไป (สูงสุด {{ max_upload_mb }} MB)'
+                };
+                throw new Error(messages[response.status] || 'ระบบขัดข้อง กรุณาลองใหม่อีกครั้ง');
             }
 
             const result = await response.json();
+            if (seq !== requestSeq) return; // a different photo was chosen meanwhile
             renderPrediction(result);
             setStatus('', false, true);
         } catch (error) {
-            setStatus(error.message || 'เกิดข้อผิดพลาดบางอย่าง', true);
+            if (seq !== requestSeq) return;
+            const offline = error instanceof TypeError;
+            setStatus(offline ? 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ต' : (error.message || 'เกิดข้อผิดพลาดบางอย่าง'), true);
         } finally {
             submitButton.disabled = false;
         }

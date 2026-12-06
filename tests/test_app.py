@@ -88,3 +88,45 @@ def test_unknown_not_listed_as_supported(client):
 
 def test_disease_info_keys_match_classes():
     assert set(app_module.DISEASE_INFO) <= set(app_module.CLASS_NAMES)
+
+
+def _post_image(client, im, fmt="PNG", **kw):
+    buf = io.BytesIO()
+    im.save(buf, fmt, **kw)
+    buf.seek(0)
+    return client.post("/predict", data={"image": (buf, "x")})
+
+
+def test_exif_rotation_is_applied(client):
+    upright = Image.open(sample_leaf()).convert("RGB").resize((400, 300))
+    exif = Image.Exif()
+    exif[0x0112] = 6  # stored rotated; viewer must turn it 90 degrees clockwise
+    rotated = _post_image(client, upright.rotate(90, expand=True), "JPEG", quality=95, exif=exif).get_json()
+    plain = _post_image(client, upright, "JPEG", quality=95).get_json()
+    assert rotated["label"] == plain["label"] == "Tomato_healthy"
+    assert rotated["confidence"] == pytest.approx(plain["confidence"], abs=0.05)
+
+
+def test_extreme_aspect_ratio_is_cheap(client):
+    # Resizing the short side of a 20000x2 image to 256 px would need gigabytes.
+    res = _post_image(client, Image.new("RGB", (20000, 2), (0, 120, 0)))
+    assert res.status_code == 200
+
+
+def test_oversized_dimensions_rejected(client, monkeypatch):
+    import model
+    monkeypatch.setattr(model, "MAX_IMAGE_PIXELS", 1000)
+    res = _post_image(client, Image.new("RGB", (100, 100)))
+    assert res.status_code == 400
+
+
+def test_decompression_bomb_rejected(client):
+    res = _post_image(client, Image.new("L", (20000, 20000)))
+    assert res.status_code == 400
+
+
+def test_label_files_are_consistent():
+    assert len(app_module.CLASS_NAMES) == 16 and app_module.CLASS_NAMES[-1] == "Unknown"
+    assert app_module.DISPLAY_NAMES is not None and len(app_module.DISPLAY_NAMES) == 16
+    diseased = [n for n in app_module.CLASS_NAMES if "healthy" not in n and n != "Unknown"]
+    assert set(diseased) == set(app_module.DISEASE_INFO)
