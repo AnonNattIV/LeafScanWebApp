@@ -1,13 +1,17 @@
-﻿import io
+import io
 import json
 from pathlib import Path
 from typing import IO, List, Tuple
 
 import torch
 import torch.nn as nn
-from PIL import Image
+from PIL import Image, ImageOps, UnidentifiedImageError
 from torchvision import transforms
 from torchvision.models import efficientnet_b0
+
+
+class InvalidImageError(ValueError):
+    """Raised when the uploaded bytes cannot be decoded as an image."""
 
 
 class PlantDiseaseModel:
@@ -23,14 +27,21 @@ class PlantDiseaseModel:
 
         self.model, num_classes = self._load_model()
         self.class_names = self._load_class_names(labels_path, num_classes)
+        # Must match the evaluation transform used in plant_disease_training.ipynb.
         self.transform = transforms.Compose([
-            transforms.Resize((224, 224)),
+            transforms.Resize(256),
+            transforms.CenterCrop(224),
             transforms.ToTensor(),
             transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
         ])
 
     def _load_model(self) -> Tuple[nn.Module, int]:
-        raw = torch.load(self.model_path, map_location=self.device)
+        try:
+            # weights_only=True refuses to unpickle arbitrary code from the checkpoint.
+            raw = torch.load(self.model_path, map_location="cpu", weights_only=True)
+        except Exception:  # pylint: disable=broad-except
+            # Fallback for legacy checkpoints that pickled the whole nn.Module.
+            raw = torch.load(self.model_path, map_location="cpu", weights_only=False)
 
         if isinstance(raw, nn.Module):
             model = raw.to(self.device)
@@ -87,12 +98,15 @@ class PlantDiseaseModel:
         return [f"Class {idx}" for idx in range(num_classes)]
 
     def predict(self, file: IO[bytes]) -> dict:
-        buffer = io.BytesIO(file.read())
-        buffer.seek(0)
-        image = Image.open(buffer).convert("RGB")
+        try:
+            image = Image.open(io.BytesIO(file.read()))
+            # Phone photos store rotation in EXIF; apply it so the leaf is upright.
+            image = ImageOps.exif_transpose(image).convert("RGB")
+        except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
+            raise InvalidImageError("Could not read the uploaded file as an image") from exc
         tensor = self.transform(image).unsqueeze(0).to(self.device)
 
-        with torch.no_grad():
+        with torch.inference_mode():
             outputs = self.model(tensor)
             probabilities = torch.softmax(outputs, dim=1)[0]
 
@@ -107,7 +121,7 @@ class PlantDiseaseModel:
                     "label": self.class_names[i],
                     "confidence": float(probabilities[i].item()),
                 }
-                for i in range(len(self.class_names))
+                for i in probabilities.argsort(descending=True).tolist()
             ],
         }
 

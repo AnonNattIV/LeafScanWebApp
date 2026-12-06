@@ -1,4 +1,4 @@
-﻿:root {
+:root {
     color-scheme: light dark;
     font-family: "Segoe UI", Tahoma, sans-serif;
     background-color: #0b0b0b;
@@ -115,7 +115,14 @@ button {
     transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-button:hover {
+button:disabled {
+    opacity: 0.6;
+    cursor: wait;
+    transform: none;
+    box-shadow: none;
+}
+
+button:not(:disabled):hover {
     transform: translateY(-1px);
     box-shadow: 0 12px 24px rgba(99, 193, 104, 0.3);
 }
@@ -161,4 +168,39 @@ button:hover {
     padding: 0.25rem 0;
     border-bottom: 1px solid rgba(255, 255, 255, 0.05);
     word-break: break-word;
+}
+
+.hint {
+    opacity: 0.75;
+}
+
+.status.warning {
+    background: rgba(255, 190, 60, 0.2);
+    margin-top: 0.75rem;
+}
+
+.prob-bar {
+    height: 4px;
+    margin-top: 0.3rem;
+    border-radius: 2px;
+    background: #63c168;
+    min-width: 2px;
+}
+
+@media (max-width: 600px) {
+    .container {
+        padding: 1.25rem 0.9rem 3rem;
+    }
+
+    h1 {
+        font-size: 1.6rem;
+    }
+
+    .panel {
+        padding: 1.1rem;
+    }
+
+    button {
+        align-self: stretch;
+    }
 }

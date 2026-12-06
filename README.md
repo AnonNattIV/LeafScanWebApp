@@ -1,4 +1,4 @@
-﻿# Plant Disease Detection Web App
+# Plant Disease Detection Web App
 
 ## Project Overview
 This repository wraps a fine-tuned EfficientNet-B0 model in a lightweight Flask interface. Point it at a photo of a plant leaf and it returns the disease label along with the probability scores. The trained weights (`efficientnet_b0_plant_disease.pth`) and the basic front end are already included, so you can focus on running or customizing the app.
@@ -77,13 +77,25 @@ Commit the generated `requirements.lock` file or store it alongside experiment n
 ```bash
 python app.py
 ```
-Flask starts in debug mode and prints a URL such as `http://127.0.0.1:5000`. Open it in a browser, choose a leaf image, and the UI will report "The plant appears healthy..." or "This plant is most likely affected by..." along with confidence scores for all classes.
+Flask prints a URL such as `http://127.0.0.1:5000`. Set `FLASK_DEBUG=1` to enable auto-reload and the debugger (never on a public server), and `HOST`/`PORT` to change the bind address. Uploads are capped at 10 MB (`MAX_UPLOAD_MB`). Open it in a browser, choose a leaf image, and the UI will report "The plant appears healthy..." or "This plant is most likely affected by..." along with confidence scores for all classes.
 
 ### Confirm the REST endpoint
 ```bash
 curl -F "image=@path/to/leaf.jpg" http://127.0.0.1:5000/predict
 ```
-The server responds with a JSON payload containing the predicted label and the probability list. Replace `path/to/leaf.jpg` with an actual image of a leaf.
+The server responds with JSON: `label`, `display_label` (friendly name), `confidence`, and `probabilities` sorted from most to least likely. Invalid images return `400`, oversized uploads `413`. Replace `path/to/leaf.jpg` with an actual image of a leaf.
+
+### Production server
+```bash
+gunicorn -w 2 -b 0.0.0.0:8000 app:app
+```
+Each worker loads its own copy of the model (~20 MB RAM on CPU). `GET /health` returns a JSON status for uptime checks.
+
+### Run the tests
+```bash
+pip install pytest
+python -m pytest -q
+```
 
 ### Shut down
 Press `Ctrl+C` in the terminal to stop the Flask development server.
@@ -123,6 +135,7 @@ project/
 |-- class_names_display.json    # Optional display names shown in the UI
 |-- efficientnet_b0_plant_disease.pth
 |-- requirements.txt            # Runtime dependencies for the web app
+|-- tests/                      # pytest suite for the Flask endpoints
 |-- plant_disease_training.ipynb
 |-- templates/
 |   `-- index.html              # Upload form, fetch logic, and UI rendering
@@ -146,7 +159,6 @@ The repository also contains a `.venv/` folder and `__pycache__/` directory when
 - `static/styles.css`: Styling for the single-page UI; references example images under `static/img/`.
 - `dataset_split/`: Reference dataset structure (train/val/test) for retraining or regenerating label files; not needed for inference.
 - `plant_disease_training.ipynb`: Jupyter notebook that fine-tunes EfficientNet-B0 and exports updated checkpoints.
-- `Dockerfile` / `docker-compose.sai.yml`: Containerisation assets to rebuild the environment consistently across machines.
 
 ## Troubleshooting & FAQs
 - **PyTorch fails to install or complains about CUDA:** Try rerunning `pip install -r requirements.txt`. CPU wheels install by default; GPU support is optional.
@@ -173,7 +185,7 @@ https://github.com/user-attachments/assets/4f46a6f8-5664-4fd7-920e-3459c73e16fc
 https://github.com/user-attachments/assets/1f6ba39c-3267-49b9-a14b-53eeeb06678c
 
 
-1. Demo: https://github.com/AnonNattOP/LeafScanWebApp/blob/441b91c56fb2c3c8054674ffcfc8218ff425509c/demo.mp4 
-2. Easy: https://github.com/AnonNattOP/LeafScanWebApp/blob/441b91c56fb2c3c8054674ffcfc8218ff425509c/easy.mp4
-3. Medium: https://github.com/AnonNattOP/LeafScanWebApp/blob/441b91c56fb2c3c8054674ffcfc8218ff425509c/medium.mp4
-4. Hard: https://github.com/AnonNattOP/LeafScanWebApp/blob/441b91c56fb2c3c8054674ffcfc8218ff425509c/hard.mp4
+1. Demo: demo/demo.mp4 
+2. Easy: demo/easy.mp4
+3. Medium: demo/medium.mp4
+4. Hard: demo/hard.mp4

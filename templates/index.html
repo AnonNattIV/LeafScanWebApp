@@ -1,7 +1,8 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="th">
 <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>ระบบตรวจสอบโรคพืชจากใบ (Plant Disease Detector)</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
 </head>
@@ -39,13 +40,13 @@
                 <h3>ตัวอย่างภาพที่ไม่ควรถ่าย</h3>
                 <div class="photo-grid photo-grid--bad">
                     <figure>
-                        <img src="{{ url_for('static', filename='img/shouldnot/potato.JPG') }}" alt="ตัวอย่างภาพมันฝรั่งที่ไม่ควรถ่าย">
+                        <img src="{{ url_for('static', filename='img/shouldnot/potato.jpg') }}" alt="ตัวอย่างภาพมันฝรั่งที่ไม่ควรถ่าย">
                     </figure>
                     <figure>
-                        <img src="{{ url_for('static', filename='img/shouldnot/tomato.JPG') }}" alt="ตัวอย่างภาพมะเขือเทศที่ไม่ควรถ่าย">
+                        <img src="{{ url_for('static', filename='img/shouldnot/tomato.jpg') }}" alt="ตัวอย่างภาพมะเขือเทศที่ไม่ควรถ่าย">
                     </figure>
                     <figure>
-                        <img src="{{ url_for('static', filename='img/shouldnot/tree.JPG') }}" alt="ตัวอย่างภาพรวมหลายใบที่ไม่เหมาะสม">
+                        <img src="{{ url_for('static', filename='img/shouldnot/tree.jpg') }}" alt="ตัวอย่างภาพรวมหลายใบที่ไม่เหมาะสม">
                     </figure>
                 </div>
             </div>
@@ -61,7 +62,8 @@
             <form id="upload-form">
                 <label for="image-input">ไฟล์รูปภาพ</label>
                 <input id="image-input" name="image" type="file" accept="image/*" required>
-                <button type="submit">ทำนายผล</button>
+                <small class="hint">รองรับไฟล์ JPG / PNG ขนาดไม่เกิน {{ max_upload_mb }} MB</small>
+                <button type="submit" id="submit-button">ทำนายผล</button>
             </form>
             <div id="status" class="status" hidden></div>
         </section>
@@ -75,6 +77,7 @@
             <h2>ผลการทำนาย</h2>
             <p id="prediction-label"></p>
             <p id="prediction-confidence"></p>
+            <p id="low-confidence" class="status warning" hidden>ความเชื่อมั่นต่ำ — ภาพอาจไม่ใช่ใบพืชที่ระบบรองรับ หรือภาพไม่ชัด ลองถ่ายใหม่ตามคำแนะนำด้านบน</p>
             <article id="disease-details" class="disease-details" hidden>
                 <h3 id="disease-name"></h3>
                 <p id="disease-cause"></p>
@@ -117,6 +120,10 @@
     const diseaseCause = document.getElementById('disease-cause');
     const diseaseSymptoms = document.getElementById('disease-symptoms');
     const diseaseTreatmentList = document.getElementById('disease-treatment');
+    const submitButton = document.getElementById('submit-button');
+    const lowConfidenceBox = document.getElementById('low-confidence');
+    const MAX_UPLOAD_BYTES = {{ max_upload_mb }} * 1024 * 1024;
+    const LOW_CONFIDENCE = 0.7;
 
     const diseaseDetailsData = {
         potato_early_blight: {
@@ -233,7 +240,7 @@
             cause: 'สาเหตุ: Xanthomonas spp.',
             symptoms: 'อาการ: ใบมีจุดน้ำตาล แผลแห้ง ใบเหลืองร่วง',
             treatments: [
-                'พ่นสารคอปเปอร์ (Copper-based fungicide) เช่น คอปเปอร์ออกซีคลอไรด์ (Copper Oxychloride',
+                'พ่นสารคอปเปอร์ (Copper-based fungicide) เช่น คอปเปอร์ออกซีคลอไรด์ (Copper Oxychloride)',
                 'ใช้เมล็ดพันธุ์ที่ผ่านการฆ่าเชื้อ',
                 'หลีกเลี่ยงการรดน้ำแบบพ่นฝอย'
             ]
@@ -251,12 +258,10 @@
             previewSection.hidden = true;
             return;
         }
-        const reader = new FileReader();
-        reader.onload = event => {
-            previewImage.src = event.target.result;
-            previewSection.hidden = false;
-        };
-        reader.readAsDataURL(file);
+        if (previewImage.src.startsWith('blob:')) URL.revokeObjectURL(previewImage.src);
+        previewImage.src = URL.createObjectURL(file);
+        previewSection.hidden = false;
+        predictionSection.hidden = true;
     });
 
     form.addEventListener('submit', async event => {
@@ -266,12 +271,17 @@
             setStatus('กรุณาเลือกภาพก่อน', true);
             return;
         }
+        if (file.size > MAX_UPLOAD_BYTES) {
+            setStatus(`ไฟล์ใหญ่เกินไป (สูงสุด {{ max_upload_mb }} MB)`, true);
+            return;
+        }
 
         const formData = new FormData();
         formData.append('image', file);
 
         setStatus('กำลังประมวลผล...', false);
         predictionSection.hidden = true;
+        submitButton.disabled = true;
 
         try {
             const response = await fetch('/predict', {
@@ -289,6 +299,8 @@
             setStatus('', false, true);
         } catch (error) {
             setStatus(error.message || 'เกิดข้อผิดพลาดบางอย่าง', true);
+        } finally {
+            submitButton.disabled = false;
         }
     });
 
@@ -307,8 +319,8 @@
         if (!result || !result.label) {
             throw new Error('ไม่มีผลการทำนาย');
         }
-        const readableLabel = formatLabel(result.label);
-        const lowerLabel = readableLabel.toLowerCase();
+        const readableLabel = formatLabel(result.display_label || result.label);
+        const lowerLabel = result.label.toLowerCase();
         if (lowerLabel.includes('healthy')) {
             predictionLabel.textContent = `พืชมีแนวโน้มว่าปกติ (คลาส: ${readableLabel})`;
         } else {
@@ -316,12 +328,18 @@
         }
         const confidencePercent = (result.confidence * 100).toFixed(2);
         predictionConfidence.textContent = `ความเชื่อมั่น: ${confidencePercent}%`;
+        lowConfidenceBox.hidden = result.confidence >= LOW_CONFIDENCE;
 
         probabilityList.innerHTML = '';
         (result.probabilities || []).forEach(item => {
             const listItem = document.createElement('li');
             const percent = item.confidence !== undefined ? (item.confidence * 100).toFixed(2) : '0.00';
-            listItem.textContent = `${formatLabel(item.label)}: ${percent}%`;
+            const text = document.createElement('span');
+            text.textContent = `${formatLabel(item.display_label || item.label)}: ${percent}%`;
+            const bar = document.createElement('div');
+            bar.className = 'prob-bar';
+            bar.style.width = `${percent}%`;
+            listItem.append(text, bar);
             probabilityList.appendChild(listItem);
         });
 
