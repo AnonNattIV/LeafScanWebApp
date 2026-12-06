@@ -1,8 +1,10 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="th">
 <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>ระบบตรวจสอบโรคพืชจากใบ (Plant Disease Detector)</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%BF%3C/text%3E%3C/svg%3E">
     <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
 </head>
 <body>
@@ -39,13 +41,13 @@
                 <h3>ตัวอย่างภาพที่ไม่ควรถ่าย</h3>
                 <div class="photo-grid photo-grid--bad">
                     <figure>
-                        <img src="{{ url_for('static', filename='img/shouldnot/potato.JPG') }}" alt="ตัวอย่างภาพมันฝรั่งที่ไม่ควรถ่าย">
+                        <img src="{{ url_for('static', filename='img/shouldnot/potato.jpg') }}" alt="ตัวอย่างภาพมันฝรั่งที่ไม่ควรถ่าย">
                     </figure>
                     <figure>
-                        <img src="{{ url_for('static', filename='img/shouldnot/tomato.JPG') }}" alt="ตัวอย่างภาพมะเขือเทศที่ไม่ควรถ่าย">
+                        <img src="{{ url_for('static', filename='img/shouldnot/tomato.jpg') }}" alt="ตัวอย่างภาพมะเขือเทศที่ไม่ควรถ่าย">
                     </figure>
                     <figure>
-                        <img src="{{ url_for('static', filename='img/shouldnot/tree.JPG') }}" alt="ตัวอย่างภาพรวมหลายใบที่ไม่เหมาะสม">
+                        <img src="{{ url_for('static', filename='img/shouldnot/tree.jpg') }}" alt="ตัวอย่างภาพรวมหลายใบที่ไม่เหมาะสม">
                     </figure>
                 </div>
             </div>
@@ -61,7 +63,8 @@
             <form id="upload-form">
                 <label for="image-input">ไฟล์รูปภาพ</label>
                 <input id="image-input" name="image" type="file" accept="image/*" required>
-                <button type="submit">ทำนายผล</button>
+                <small class="hint">รองรับไฟล์ JPG / PNG ขนาดไม่เกิน {{ max_upload_mb }} MB</small>
+                <button type="submit" id="submit-button">ทำนายผล</button>
             </form>
             <div id="status" class="status" hidden></div>
         </section>
@@ -75,6 +78,7 @@
             <h2>ผลการทำนาย</h2>
             <p id="prediction-label"></p>
             <p id="prediction-confidence"></p>
+            <p id="low-confidence" class="status warning" hidden>ความเชื่อมั่นต่ำ — ภาพอาจไม่ใช่ใบพืชที่ระบบรองรับ หรือภาพไม่ชัด ลองถ่ายใหม่ตามคำแนะนำด้านบน</p>
             <article id="disease-details" class="disease-details" hidden>
                 <h3 id="disease-name"></h3>
                 <p id="disease-cause"></p>
@@ -90,7 +94,7 @@
             </details>
         </section>
 
-        {% set disease_list = class_names_display if class_names_display else class_names %}
+        {% set disease_list = supported_classes %}
         <section class="panel class-list" {% if not disease_list %}hidden{% endif %}>
             <h2>ชนิดโรคพืชที่สามารถตรวจสอบได้</h2>
             <ul>
@@ -117,128 +121,14 @@
     const diseaseCause = document.getElementById('disease-cause');
     const diseaseSymptoms = document.getElementById('disease-symptoms');
     const diseaseTreatmentList = document.getElementById('disease-treatment');
+    const submitButton = document.getElementById('submit-button');
+    const lowConfidenceBox = document.getElementById('low-confidence');
+    const MAX_UPLOAD_BYTES = {{ max_upload_mb }} * 1024 * 1024;
+    const LOW_CONFIDENCE = 0.7;
 
-    const diseaseDetailsData = {
-        potato_early_blight: {
-            name: 'Potato Early blight (โรคใบจุดสีน้ำตาล / Alternaria solani)',
-            cause: 'สาเหตุ: เชื้อรา Alternaria solani',
-            symptoms: 'อาการ: ใบมีจุดสีน้ำตาลเข้ม มีวงแหวนซ้อนๆ กัน ใบแห้งร่วง',
-            treatments: [
-                'พ่นสารป้องกันกำจัดเชื้อรา เช่น แมนโคเซบ (Mancozeb) หรือ คลอโรทาโลนิล (Chlorothalonil)',
-                'เก็บเศษซากพืชที่เป็นโรคออกจากแปลง',
-                'ปลูกพืชหมุนเวียน เพื่อลดการสะสมของเชื้อราในดิน'
-            ]
-        },
-        potato_late_blight: {
-            name: 'Potato late blight (โรคใบไหม้ / Phytophthora infestans)',
-            cause: 'สาเหตุ: เชื้อรา Phytophthora infestans',
-            symptoms: 'อาการ: ใบมีรอยสีน้ำตาลไหม้ ขอบใบช้ำ และมีราด้านใต้ใบ',
-            treatments: [
-                'พ่นสารป้องกันกำจัดเชื้อรา เช่น เมทาแลกซิล (Metalaxyl) หรือ ไซมอกซานิล (Cymoxanil)',
-                'หลีกเลี่ยงการรดน้ำตอนเย็น เพื่อลดความชื้นในแปลง',
-                'ถอนต้นที่เป็นโรคแล้วเผาทำลายนอกแปลง'
-            ]
-        },
-        tomato_early_blight: {
-            name: 'Tomato Early blight (โรคใบจุดสีน้ำตาล)',
-            cause: 'สาเหตุ: Alternaria solani',
-            symptoms: 'อาการ: จุดกลมสีน้ำตาลเข้ม มีวงแหวน ใบเหลืองร่วง',
-            treatments: [
-                'พ่นสารป้องกันเชื้อรา เช่น แมนโคเซบ หรือ คลอโรทาโลนิล',
-                'ลดการให้น้ำมากเกินไป',
-                'ใช้เมล็ดพันธุ์ที่ปลอดเชื้อ'
-            ]
-        },
-        tomato_late_blight: {
-            name: 'Tomato late blight (โรคใบไหม้รุนแรง)',
-            cause: 'สาเหตุ: Phytophthora infestans',
-            symptoms: 'อาการ: ใบและผลมีจุดไหม้ดำ ช้ำ และมีราใต้ใบ',
-            treatments: [
-                'พ่นสารเมทาแลกซิล (Metalaxyl), ไซมอกซานิล (Cymoxanil) หรือ โพรพิเนบ (Propineb)',
-                'ถอนต้นที่เป็นโรคออกจากแปลง',
-                'ปลูกพืชหมุนเวียน'
-            ]
-        },
-        tomato_bacterial_spot: {
-            name: 'Tomato Bacterial leaf spot (โรคใบจุดแบคทีเรีย)',
-            cause: 'สาเหตุ: Xanthomonas campestris',
-            symptoms: 'อาการ: จุดสีน้ำตาลเข้มบนใบ มีรอยนูน และใบเหลืองร่วง',
-            treatments: [
-                'พ่นคอปเปอร์ไฮดรอกไซด์ (Copper hydroxide) หรือ คอปเปอร์ออกซีคลอไรด์ (Copper oxychloride)',
-                'หลีกเลี่ยงการรดน้ำแบบพ่นฝอย'
-            ]
-        },
-        tomato_leaf_mold: {
-            name: 'Tomato leaf mold (โรครากำมะหยี่)',
-            cause: 'สาเหตุ: Cladosporium fulvum',
-            symptoms: 'อาการ: ใต้ใบมีผงสปอร์สีน้ำตาลเทา ใบเหลืองแห้ง',
-            treatments: [
-                'พ่นสารป้องกันกำจัดเชื้อรา เช่น คลอโรทาโลนิล (Chlorothalonil) หรือ อะซอกซีสโตรบิน (Azoxystrobin)',
-                'เปิดระบายอากาศในโรงเรือน ลดความชื้น',
-                'ถอนใบที่เป็นโรค'
-            ]
-        },
-        tomato_target_spot: {
-            name: 'Tomato target spot (โรคใบจุดเป้ากระสุน)',
-            cause: 'สาเหตุ: Corynespora cassiicola',
-            symptoms: 'อาการ: ใบมีจุดกลมสีน้ำตาลมีขอบเหลือง เหมือนเป้ากระสุน',
-            treatments: [
-                'พ่นสารป้องกันเชื้อรา เช่น แมนโคเซบ (Mancozeb) หรือ คลอโรทาโลนิล (Chlorothalonil)',
-                'เก็บใบที่เป็นโรคออกจากแปลง',
-                'เว้นระยะปลูกให้โปร่ง'
-            ]
-        },
-        tomato_tomato_mosaic_virus: {
-            name: 'Tomato mosaic virus (ToMV)',
-            cause: 'สาเหตุ: ไวรัส Tomato Mosaic Virus',
-            symptoms: 'อาการ: ใบหงิก ขอบใบเหลือง ลายด่างสีเขียวเข้ม-อ่อน',
-            treatments: [
-                'ถอนต้นที่เป็นโรคออกจากแปลง',
-                'ทำลายพืชอาศัยของไวรัส เช่น วัชพืชในวงศ์มะเขือ',
-                'ล้างมือและเครื่องมือด้วยน้ำยาฆ่าเชื้อก่อนจับต้นใหม่'
-            ]
-        },
-        tomato_tomato_yellowleaf_curl_virus: {
-            name: 'Tomato Yellow Leaf Curl Virus (TYLCV)',
-            cause: 'สาเหตุ: ไวรัส Tomato Yellow Leaf Curl Virus (แมลงหวี่ขาวเป็นพาหะ)',
-            symptoms: 'อาการ: ใบม้วน ขอบใบเหลือง ลำต้นแคระ ผลน้อย',
-            treatments: [
-                'กำจัดแมลงหวี่ขาวด้วยสารพ่นอิมิดาโคลพริด (Imidacloprid)',
-                'ถอนต้นที่ติดโรคออก',
-                'ใช้มุ้งตาข่ายกันแมลง'
-            ]
-        },
-        tomato_spider_mites_two_spotted_spider_mite: {
-            name: 'Tomato - Spider Mites - Two-Spotted Spider Mite (ไรแดงสองจุด)',
-            cause: 'สาเหตุ: ไรแดง Tetranychus urticae',
-            symptoms: 'อาการ: ใบเหลืองเป็นจุดเล็ก ๆ มีใยแมงมุมใต้ใบ',
-            treatments: [
-                'พ่นสารกำจัดไร เช่น อะบาเม็กติน (Abamectin) หรือ เฟนไพรอกซีเมต (Fenpyroximate)',
-                'รดน้ำเพิ่มความชื้น เพราะไรชอบอากาศแห้ง',
-                'ใช้แมลงตัวห้ำ เช่น Phytoseiulus persimilis ควบคุมตามธรรมชาติ'
-            ]
-        },
-        tomato_septoria_leaf_spot: {
-            name: 'Tomato Septoria leaf spot (โรคใบจุดขาว)',
-            cause: 'สาเหตุ: เชื้อรา Septoria lycopersici',
-            symptoms: 'อาการ: ใบมีจุดกลมขาวขอบน้ำตาล ใบร่วง',
-            treatments: [
-                'พ่นสารแมนโคเซบ (Mancozeb) หรือ คลอโรทาโลนิล (Chlorothalonil)',
-                'เก็บใบที่เป็นโรคออกจากแปลง',
-                'ปรับให้แปลงปลูกโปร่งและแห้งเร็ว'
-            ]
-        },
-        pepper_bell_bacterial_spot: {
-            name: 'Pepper bell Bacterial spot (โรคใบจุดแบคทีเรีย)',
-            cause: 'สาเหตุ: Xanthomonas spp.',
-            symptoms: 'อาการ: ใบมีจุดน้ำตาล แผลแห้ง ใบเหลืองร่วง',
-            treatments: [
-                'พ่นสารคอปเปอร์ (Copper-based fungicide) เช่น คอปเปอร์ออกซีคลอไรด์ (Copper Oxychloride',
-                'ใช้เมล็ดพันธุ์ที่ผ่านการฆ่าเชื้อ',
-                'หลีกเลี่ยงการรดน้ำแบบพ่นฝอย'
-            ]
-        }
-    };
+    const diseaseDetailsData = {{ disease_info|tojson }};
+    const UNKNOWN_LABEL = 'Unknown';
+    let requestSeq = 0; // bumped whenever the selected file changes, so late answers are ignored
 
     function formatLabel(label) {
         if (!label) return "";
@@ -247,16 +137,16 @@
 
     imageInput.addEventListener('change', () => {
         const file = imageInput.files[0];
+        requestSeq++;
+        setStatus('', false, true);
+        predictionSection.hidden = true;
         if (!file) {
             previewSection.hidden = true;
             return;
         }
-        const reader = new FileReader();
-        reader.onload = event => {
-            previewImage.src = event.target.result;
-            previewSection.hidden = false;
-        };
-        reader.readAsDataURL(file);
+        if (previewImage.src.startsWith('blob:')) URL.revokeObjectURL(previewImage.src);
+        previewImage.src = URL.createObjectURL(file);
+        previewSection.hidden = false;
     });
 
     form.addEventListener('submit', async event => {
@@ -266,12 +156,18 @@
             setStatus('กรุณาเลือกภาพก่อน', true);
             return;
         }
+        if (file.size > MAX_UPLOAD_BYTES) {
+            setStatus(`ไฟล์ใหญ่เกินไป (สูงสุด {{ max_upload_mb }} MB)`, true);
+            return;
+        }
 
         const formData = new FormData();
         formData.append('image', file);
 
         setStatus('กำลังประมวลผล...', false);
         predictionSection.hidden = true;
+        submitButton.disabled = true;
+        const seq = ++requestSeq;
 
         try {
             const response = await fetch('/predict', {
@@ -280,15 +176,23 @@
             });
 
             if (!response.ok) {
-                const payload = await response.json().catch(() => ({ error: response.statusText }));
-                throw new Error(payload.error || 'การทำนายล้มเหลว');
+                const messages = {
+                    400: 'ไม่สามารถอ่านไฟล์นี้เป็นรูปภาพได้ กรุณาเลือกไฟล์ JPG หรือ PNG',
+                    413: 'ไฟล์ใหญ่เกินไป (สูงสุด {{ max_upload_mb }} MB)'
+                };
+                throw new Error(messages[response.status] || 'ระบบขัดข้อง กรุณาลองใหม่อีกครั้ง');
             }
 
             const result = await response.json();
+            if (seq !== requestSeq) return; // a different photo was chosen meanwhile
             renderPrediction(result);
             setStatus('', false, true);
         } catch (error) {
-            setStatus(error.message || 'เกิดข้อผิดพลาดบางอย่าง', true);
+            if (seq !== requestSeq) return;
+            const offline = error instanceof TypeError;
+            setStatus(offline ? 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ต' : (error.message || 'เกิดข้อผิดพลาดบางอย่าง'), true);
+        } finally {
+            submitButton.disabled = false;
         }
     });
 
@@ -307,21 +211,29 @@
         if (!result || !result.label) {
             throw new Error('ไม่มีผลการทำนาย');
         }
-        const readableLabel = formatLabel(result.label);
-        const lowerLabel = readableLabel.toLowerCase();
-        if (lowerLabel.includes('healthy')) {
+        const readableLabel = formatLabel(result.display_label || result.label);
+        const lowerLabel = result.label.toLowerCase();
+        if (result.label === UNKNOWN_LABEL) {
+            predictionLabel.textContent = 'ไม่พบใบพืชที่ระบบรองรับ (มะเขือเทศ มันฝรั่ง พริกหวาน) ในภาพนี้ กรุณาถ่ายภาพใหม่ตามคำแนะนำด้านบน';
+        } else if (lowerLabel.includes('healthy')) {
             predictionLabel.textContent = `พืชมีแนวโน้มว่าปกติ (คลาส: ${readableLabel})`;
         } else {
             predictionLabel.textContent = `พืชนี้มีแนวโน้มได้รับผลกระทบจาก: ${readableLabel}`;
         }
         const confidencePercent = (result.confidence * 100).toFixed(2);
         predictionConfidence.textContent = `ความเชื่อมั่น: ${confidencePercent}%`;
+        lowConfidenceBox.hidden = result.label === UNKNOWN_LABEL || result.confidence >= LOW_CONFIDENCE;
 
         probabilityList.innerHTML = '';
         (result.probabilities || []).forEach(item => {
             const listItem = document.createElement('li');
             const percent = item.confidence !== undefined ? (item.confidence * 100).toFixed(2) : '0.00';
-            listItem.textContent = `${formatLabel(item.label)}: ${percent}%`;
+            const text = document.createElement('span');
+            text.textContent = `${formatLabel(item.display_label || item.label)}: ${percent}%`;
+            const bar = document.createElement('div');
+            bar.className = 'prob-bar';
+            bar.style.width = `${percent}%`;
+            listItem.append(text, bar);
             probabilityList.appendChild(listItem);
         });
 
@@ -329,18 +241,8 @@
         predictionSection.hidden = false;
     }
 
-    function canonicalizeLabel(label) {
-        return (label || '')
-            .split('(')[0]
-            .replace(/[_\s]+/g, '_')
-            .replace(/^_+|_+$/g, '')
-            .replace(/[^a-z0-9_]/gi, '')
-            .toLowerCase();
-    }
-
     function renderDiseaseDetails(label) {
-        const key = canonicalizeLabel(label);
-        const info = diseaseDetailsData[key];
+        const info = diseaseDetailsData[label];
 
         if (!info) {
             diseaseDetailsSection.hidden = true;

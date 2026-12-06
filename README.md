@@ -1,9 +1,10 @@
-﻿# Plant Disease Detection Web App
+# Plant Disease Detection Web App
 
 ## Project Overview
 This repository wraps a fine-tuned EfficientNet-B0 model in a lightweight Flask interface. Point it at a photo of a plant leaf and it returns the disease label along with the probability scores. The trained weights (`efficientnet_b0_plant_disease.pth`) and the basic front end are already included, so you can focus on running or customizing the app.
 
 - Inference-ready EfficientNet-B0 weights are bundled so you can run predictions immediately.
+- Photos that are not a tomato, potato or pepper leaf are answered with **Unknown** instead of a wrong disease.
 - A minimal Flask backend serves both the browser front end and a JSON `/predict` endpoint.
 - The responsive UI in `templates/index.html` visualises confidence scores and shares care tips.
 
@@ -77,13 +78,25 @@ Commit the generated `requirements.lock` file or store it alongside experiment n
 ```bash
 python app.py
 ```
-Flask starts in debug mode and prints a URL such as `http://127.0.0.1:5000`. Open it in a browser, choose a leaf image, and the UI will report "The plant appears healthy..." or "This plant is most likely affected by..." along with confidence scores for all classes.
+Flask prints a URL such as `http://127.0.0.1:5000`. Set `FLASK_DEBUG=1` to enable auto-reload and the debugger (never on a public server), and `HOST`/`PORT` to change the bind address. Uploads are capped at 10 MB (`MAX_UPLOAD_MB`). Open it in a browser, choose a leaf image, and the UI will report "The plant appears healthy..." or "This plant is most likely affected by..." along with confidence scores for all classes.
 
 ### Confirm the REST endpoint
 ```bash
 curl -F "image=@path/to/leaf.jpg" http://127.0.0.1:5000/predict
 ```
-The server responds with a JSON payload containing the predicted label and the probability list. Replace `path/to/leaf.jpg` with an actual image of a leaf.
+The server responds with JSON: `label`, `display_label` (friendly name), `confidence`, and `probabilities` sorted from most to least likely. Invalid images return `400`, oversized uploads `413`. A photo that is not a tomato, potato or pepper leaf returns the label `Unknown`. Replace `path/to/leaf.jpg` with an actual image of a leaf.
+
+### Production server
+```bash
+gunicorn -w 2 -b 0.0.0.0:8000 app:app
+```
+Each worker loads its own copy of the model. On a shared CPU set `OMP_NUM_THREADS` (for example 2) so workers do not fight over cores. `GET /health` returns a JSON status for uptime checks.
+
+### Run the tests
+```bash
+pip install pytest
+python -m pytest -q
+```
 
 ### Shut down
 Press `Ctrl+C` in the terminal to stop the Flask development server.
@@ -92,38 +105,27 @@ Press `Ctrl+C` in the terminal to stop the Flask development server.
 - Use the same Python version (3.10+) and install dependencies via `pip install -r requirements.txt`.
 - Keep `efficientnet_b0_plant_disease.pth` and `class_names.json` in sync; mismatches cause incorrect predictions.
 - Document the `pip freeze` output (see step 5) when you publish results or hand off the project.
-- The dataset reference structure in `dataset_split/` shows the exact class names and split used during training.
+- The train/val/test split is published as a GitHub release asset (`python training/get_data.py`).
 - Run `python -m pip check` to confirm there are no dependency conflicts before sharing the environment.
 
-## Dataset snapshot (for retraining only)
-The repository includes `dataset_split/` as a reference to the tomato, potato, and pepper classes used during training. You do **not** need these files to run the web app, but they are handy if you want to fine-tune the model again or regenerate label files.
-
-### Retrain or update the model
-Use the `plant_disease_training.ipynb` notebook to fine-tune EfficientNet-B0 on the bundled dataset:
-1. Open `plant_disease_training.ipynb` in Jupyter Notebook or VS Code.
-2. Run the notebook; it loads data from `dataset_split/`, trains the model, and exports a new checkpoint (for example, `efficientnet_b0_plant_disease.pth`).
-3. Copy the new `.pth` file into the project root (overwrite the old one if desired).
-4. Regenerate `class_names.json` if the class order changed.
-
-### Regenerate `class_names.json` when you retrain
-Run this one-liner from the project root to dump the alphabetical class list into `class_names.json` based on your training split:
-
-```bash
-python -c "from pathlib import Path; classes = sorted(p.name for p in Path('dataset_split/train').iterdir() if p.is_dir()); import json, sys; json.dump(classes, sys.stdout, indent=4)"
-```
-
-Update the command to match your dataset path if you store data elsewhere.
+## Dataset and retraining
+The training images are not stored in git (they made cloning slow). Download them with
+`python training/get_data.py`, then see [`training/README.md`](training/README.md) for training,
+evaluation, accuracy numbers and why the model works on colour (not grayscale) images.
 
 ## Project structure
 ```
 project/
 |-- app.py                      # Flask entry point and HTTP endpoints
 |-- model.py                    # EfficientNet loader and inference helpers
-|-- class_names.json            # Label IDs aligned with the checkpoint outputs
+|-- class_names.json            # Label IDs aligned with the checkpoint outputs (16, incl. Unknown)
+|-- disease_info.json           # Cause / symptoms / treatment text per class (Thai)
 |-- class_names_display.json    # Optional display names shown in the UI
 |-- efficientnet_b0_plant_disease.pth
 |-- requirements.txt            # Runtime dependencies for the web app
-|-- plant_disease_training.ipynb
+|-- tests/                      # pytest suite for the Flask endpoints
+|-- plant_disease_training.ipynb # Original 15-class training notebook
+|-- training/                   # Fine-tune with Unknown class + shadows, evaluate, download data
 |-- templates/
 |   `-- index.html              # Upload form, fetch logic, and UI rendering
 |-- static/
@@ -131,7 +133,6 @@ project/
 |   `-- img/
 |       |-- should/             # Example images that yield good predictions
 |       `-- shouldnot/          # Example images to avoid
-|-- dataset_split/              # Reference dataset (train/val/test folders)
 `-- README.md
 ```
 The repository also contains a `.venv/` folder and `__pycache__/` directory when you run the code locally; these artefacts are not required for distribution.
@@ -144,9 +145,9 @@ The repository also contains a `.venv/` folder and `__pycache__/` directory when
 - `efficientnet_b0_plant_disease.pth`: Fine-tuned EfficientNet-B0 weights ready for inference.
 - `templates/index.html`: Front-end page that collects the image, makes fetch calls, and renders results.
 - `static/styles.css`: Styling for the single-page UI; references example images under `static/img/`.
-- `dataset_split/`: Reference dataset structure (train/val/test) for retraining or regenerating label files; not needed for inference.
+- `disease_info.json`: Text shown under a prediction; edit it to change advice without touching HTML.
+- `training/`: Scripts to download data, retrain and evaluate the model (see its README).
 - `plant_disease_training.ipynb`: Jupyter notebook that fine-tunes EfficientNet-B0 and exports updated checkpoints.
-- `Dockerfile` / `docker-compose.sai.yml`: Containerisation assets to rebuild the environment consistently across machines.
 
 ## Troubleshooting & FAQs
 - **PyTorch fails to install or complains about CUDA:** Try rerunning `pip install -r requirements.txt`. CPU wheels install by default; GPU support is optional.
@@ -173,7 +174,7 @@ https://github.com/user-attachments/assets/4f46a6f8-5664-4fd7-920e-3459c73e16fc
 https://github.com/user-attachments/assets/1f6ba39c-3267-49b9-a14b-53eeeb06678c
 
 
-1. Demo: https://github.com/AnonNattOP/LeafScanWebApp/blob/441b91c56fb2c3c8054674ffcfc8218ff425509c/demo.mp4 
-2. Easy: https://github.com/AnonNattOP/LeafScanWebApp/blob/441b91c56fb2c3c8054674ffcfc8218ff425509c/easy.mp4
-3. Medium: https://github.com/AnonNattOP/LeafScanWebApp/blob/441b91c56fb2c3c8054674ffcfc8218ff425509c/medium.mp4
-4. Hard: https://github.com/AnonNattOP/LeafScanWebApp/blob/441b91c56fb2c3c8054674ffcfc8218ff425509c/hard.mp4
+1. Demo: demo/demo.mp4 
+2. Easy: demo/easy.mp4
+3. Medium: demo/medium.mp4
+4. Hard: demo/hard.mp4

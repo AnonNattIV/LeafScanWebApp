@@ -13,5 +13,6 @@
     "Tomato__Target_Spot (โรคใบจุดเป้ากระสุน / Corynespora cassiicola)",
     "Tomato_YellowLeaf__Curl_Virus (TYLCV)",
     "Tomato_mosaic_virus (ToMV)",
-    "Tomato_healthy (มะเขือเทศสุขภาพดี)"
+    "Tomato_healthy (มะเขือเทศสุขภาพดี)",
+    "Unknown (ไม่ใช่ใบพืชที่รองรับ)"
 ]

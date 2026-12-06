@@ -40,4 +40,9 @@ htmlcov/
 
 # OS cruft
 .DS_Store
-Thumbs.db
+Thumbs.db.venv-train/
+
+# Dataset lives outside git (see training/README.md)
+dataset_split/
+unknown_split/
+leafscan-*.zip
